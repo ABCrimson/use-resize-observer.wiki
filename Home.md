@@ -1,6 +1,6 @@
 # @crimson_dev/use-resize-observer
 
-> **v0.3.0** — [Changelog](https://github.com/ABCrimson/use-resize-observer/blob/main/CHANGELOG.md) · [Documentation](https://abcrimson.github.io/use-resize-observer/)
+> **v0.4.1** — [Changelog](https://github.com/ABCrimson/use-resize-observer/blob/main/CHANGELOG.md) · [Documentation](https://abcrimson.github.io/use-resize-observer/)
 
 **Zero-dependency, Worker-native, ESNext-first React 19 ResizeObserver hook**
 
@@ -59,7 +59,7 @@ This wiki serves as the complete reference for understanding, using, and contrib
 
 ### 🤝 Contributing
 - [[Contributing Guide]] — Development setup and PR process
-- [[Code Style]] — Biome 2.4.5, conventions, patterns
+- [[Code Style]] — Biome 2.4.6, conventions, patterns
 - [[Release Process]] — Changesets, versioning, npm publishing
 
 ---
@@ -80,8 +80,8 @@ This wiki serves as the complete reference for understanding, using, and contrib
 
 | Export Path | Description | Size |
 |-------------|-------------|------|
-| `@crimson_dev/use-resize-observer` | Primary hook + pool + scheduler | 1.03 kB |
-| `@crimson_dev/use-resize-observer/worker` | SharedArrayBuffer worker mode | 1.31 kB |
-| `@crimson_dev/use-resize-observer/core` | Framework-agnostic EventTarget | 362 B |
+| `@crimson_dev/use-resize-observer` | Primary hook + pool + scheduler | 1.04 kB |
+| `@crimson_dev/use-resize-observer/worker` | SharedArrayBuffer worker mode | 1.36 kB |
+| `@crimson_dev/use-resize-observer/core` | Framework-agnostic EventTarget | 367 B |
 | `@crimson_dev/use-resize-observer/server` | SSR/RSC safe mock | 121 B |
 | `@crimson_dev/use-resize-observer/shim` | ResizeObserver polyfill | 531 B |
