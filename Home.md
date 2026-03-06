@@ -1,5 +1,7 @@
 # @crimson_dev/use-resize-observer
 
+> **v0.1.1** — [Changelog](https://github.com/ABCrimson/use-resize-observer/blob/main/CHANGELOG.md) · [Documentation](https://abcrimson.github.io/use-resize-observer/)
+
 **Zero-dependency, Worker-native, ESNext-first React 19 ResizeObserver hook**
 
 ---
