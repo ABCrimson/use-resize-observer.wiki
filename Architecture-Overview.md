@@ -45,15 +45,19 @@ poolRegistry: WeakMap<Document | ShadowRoot, ObserverPool>
 - **`shadowRoot`** → separate pool per shadow DOM boundary
 - **GC-safe** — `WeakMap` allows pools to be garbage collected when roots are detached
 
+The `ObserverPool` constructor accepts an optional `ResizeObserver` constructor for dependency injection (testing, SSR, custom implementations via `ResizeObserverContext`).
+
 ### Registration Flow
 
 ```
 1. useResizeObserver mounts
 2. pool = getSharedPool(element.ownerDocument)
 3. pool.observe(element, { box }, callback)
-4. Internal: weakMap.get(element) → Set<Callback> → .add(callback)
-5. Internal: ResizeObserver.observe(element, options)
+4. Internal: registry.get(element) -> callback or Set<Callback> -> add
+5. Internal: ResizeObserver.observe(element, options) -- ALWAYS called
 ```
+
+Note: `observe()` is always called even for already-tracked elements, ensuring box option changes take effect immediately.
 
 ### Deregistration Flow
 
@@ -116,23 +120,19 @@ This marks resize updates as **non-urgent**, allowing React to:
 
 ## FinalizationRegistry
 
-When a DOM element is removed and garbage collected, we need to clean up its pool registration. `FinalizationRegistry` (ES2022) handles this automatically:
+When a DOM element is removed and garbage collected, we need to clean up its pool registration. `FinalizationRegistry` handles this:
 
 ```typescript
-readonly #finalizer = new FinalizationRegistry<WeakRef<Element>>((ref) => {
-  const el = ref.deref();
-  if (el) {
-    this.#observer.unobserve(el);
-    this.#size--;
-  }
+readonly #finalizer = new FinalizationRegistry<void>(() => {
+  this.#size--;
 });
 ```
 
 - On `pool.observe()`: element is registered with the finalizer
-- On GC: the finalizer callback fires, unobserving the element
-- On `pool.unobserve()`: the finalizer registration is cancelled
+- On GC: the finalizer callback decrements the internal counter (the browser's ResizeObserver already stops observing GC'd targets — `WeakRef.deref()` returns `undefined` for GC'd elements, making explicit `unobserve()` impossible)
+- On `pool.unobserve()`: the finalizer registration is cancelled via `unregister(element)`
 
-This prevents memory leaks from detached elements that were never explicitly unobserved.
+This prevents stale counter values from accumulating when detached elements are never explicitly unobserved.
 
 ## Callback Identity Stability
 
@@ -206,5 +206,5 @@ This enables the `using` declaration pattern:
 
 - [[Observer Pool]] — Detailed pool implementation
 - [[RAF Scheduler]] — Scheduler internals
-- [[Worker Mode]] — Off-main-thread architecture
+- [[Worker Mode]] — SAB-based measurement sharing with compute workers
 - [[Memory Management]] — GC, finalizers, and leak prevention

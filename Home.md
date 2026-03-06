@@ -1,6 +1,6 @@
 # @crimson_dev/use-resize-observer
 
-> **v0.4.1** — [Changelog](https://github.com/ABCrimson/use-resize-observer/blob/main/CHANGELOG.md) · [Documentation](https://abcrimson.github.io/use-resize-observer/)
+> **v0.5.0** — [Changelog](https://github.com/ABCrimson/use-resize-observer/blob/main/CHANGELOG.md) · [Documentation](https://abcrimson.github.io/use-resize-observer/)
 
 **Zero-dependency, Worker-native, ESNext-first React 19 ResizeObserver hook**
 
@@ -35,7 +35,7 @@ This wiki serves as the complete reference for understanding, using, and contrib
 - [[Types Reference]] — All exported TypeScript types
 
 ### 🧵 Worker Mode
-- [[Worker Mode]] — Off-main-thread observation via `SharedArrayBuffer`
+- [[Worker Mode]] — SAB-based measurement sharing with compute workers
 - [[SharedArrayBuffer Protocol]] — Binary layout, `Float16Array`, `Atomics`
 - [[COOP COEP Headers]] — Required server headers for `crossOriginIsolated`
 
@@ -68,7 +68,7 @@ This wiki serves as the complete reference for understanding, using, and contrib
 
 | Property | Value |
 |----------|-------|
-| **Bundle size** | < 1.1 kB gzip (main entry) |
+| **Bundle size** | 1.12 kB gzip (main entry) |
 | **Dependencies** | 0 runtime |
 | **React** | ≥ 19.3.0 |
 | **TypeScript** | 6.0 strict |
@@ -80,8 +80,8 @@ This wiki serves as the complete reference for understanding, using, and contrib
 
 | Export Path | Description | Size |
 |-------------|-------------|------|
-| `@crimson_dev/use-resize-observer` | Primary hook + pool + scheduler | 1.04 kB |
-| `@crimson_dev/use-resize-observer/worker` | SharedArrayBuffer worker mode | 1.36 kB |
-| `@crimson_dev/use-resize-observer/core` | Framework-agnostic EventTarget | 367 B |
-| `@crimson_dev/use-resize-observer/server` | SSR/RSC safe mock | 121 B |
-| `@crimson_dev/use-resize-observer/shim` | ResizeObserver polyfill | 531 B |
+| `@crimson_dev/use-resize-observer` | Primary hook + pool + scheduler | 1.12 kB |
+| `@crimson_dev/use-resize-observer/worker` | SAB-based measurement sharing | 1.21 kB |
+| `@crimson_dev/use-resize-observer/core` | Framework-agnostic EventTarget | 350 B |
+| `@crimson_dev/use-resize-observer/server` | SSR/RSC safe mock | 114 B |
+| `@crimson_dev/use-resize-observer/shim` | ResizeObserver polyfill | 537 B |
