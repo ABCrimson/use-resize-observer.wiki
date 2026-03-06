@@ -1,6 +1,6 @@
 # @crimson_dev/use-resize-observer
 
-> **v0.5.0** — [Changelog](https://github.com/ABCrimson/use-resize-observer/blob/main/CHANGELOG.md) · [Documentation](https://abcrimson.github.io/use-resize-observer/)
+> **v0.8.0** — [Changelog](https://github.com/ABCrimson/use-resize-observer/blob/main/CHANGELOG.md) · [Documentation](https://abcrimson.github.io/use-resize-observer/)
 
 **Zero-dependency, Worker-native, ESNext-first React 19 ResizeObserver hook**
 
@@ -68,7 +68,7 @@ This wiki serves as the complete reference for understanding, using, and contrib
 
 | Property | Value |
 |----------|-------|
-| **Bundle size** | 1.12 kB gzip (main entry) |
+| **Bundle size** | 1.11 kB gzip (main entry) |
 | **Dependencies** | 0 runtime |
 | **React** | ≥ 19.3.0 |
 | **TypeScript** | 6.0 strict |
@@ -80,8 +80,8 @@ This wiki serves as the complete reference for understanding, using, and contrib
 
 | Export Path | Description | Size |
 |-------------|-------------|------|
-| `@crimson_dev/use-resize-observer` | Primary hook + pool + scheduler | 1.12 kB |
-| `@crimson_dev/use-resize-observer/worker` | SAB-based measurement sharing | 1.21 kB |
-| `@crimson_dev/use-resize-observer/core` | Framework-agnostic EventTarget | 350 B |
+| `@crimson_dev/use-resize-observer` | Primary hook + pool + scheduler | 1.11 kB |
+| `@crimson_dev/use-resize-observer/worker` | SAB-based measurement sharing | 1.17 kB |
+| `@crimson_dev/use-resize-observer/core` | Framework-agnostic EventTarget | 330 B |
 | `@crimson_dev/use-resize-observer/server` | SSR/RSC safe mock | 114 B |
-| `@crimson_dev/use-resize-observer/shim` | ResizeObserver polyfill | 537 B |
+| `@crimson_dev/use-resize-observer/shim` | ResizeObserver polyfill | 530 B |
