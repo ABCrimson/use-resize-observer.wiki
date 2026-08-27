@@ -111,10 +111,10 @@ Cross-Origin-Embedder-Policy: credentialless
 
 ## What Happens Without Headers
 
-The library detects `crossOriginIsolated === false` and throws a descriptive error:
+The library detects `crossOriginIsolated === false`, logs a descriptive error, and the hook returns `undefined` dimensions (the rest of your component keeps working):
 
 ```
-[@crimson_dev/use-resize-observer/worker]
-crossOriginIsolated is false. Worker mode requires COOP/COEP headers.
+[@crimson_dev/use-resize-observer/worker] Init failed:
+Error: crossOriginIsolated is false. Worker mode requires COOP/COEP headers.
 See: https://developer.mozilla.org/en-US/docs/Web/API/crossOriginIsolated
 ```

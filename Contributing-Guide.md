@@ -6,18 +6,18 @@
 
 ## Prerequisites
 
-- **Node.js 25+** — [install via nvm](https://github.com/nvm-sh/nvm)
-- **npm 11+** — ships with Node 25
+- **Node.js 26** — [install via nvm](https://github.com/nvm-sh/nvm); the repo's `.nvmrc` pins `26` (published package requires `>=25.0.0`)
+- **npm 12+** — ships with Node 26
 
 ## Setup
 
 ```bash
 git clone https://github.com/ABCrimson/use-resize-observer.git
 cd use-resize-observer
-npm install --legacy-peer-deps
+npm ci
 ```
 
-> `--legacy-peer-deps` is needed because `@testing-library/react` expects stable React, but we use a canary build.
+> The repo's `.npmrc` sets `legacy-peer-deps=true`, so no extra flags are needed. It is required because `@testing-library/react` expects stable React, but the dev environment uses a React canary build.
 
 ## Development Commands
 
@@ -31,7 +31,7 @@ npm install --legacy-peer-deps
 | `npm run typecheck:ts7` | TypeScript 7 native check |
 | `npm test -- --project unit` | Run unit tests |
 | `npm run test:browser` | Run browser tests |
-| `npm run test:coverage` | Coverage report |
+| `npm run test:coverage -- --project unit` | Coverage report (V8 coverage cannot run with the browser projects) |
 | `npm run size` | Bundle size check |
 | `npm run bench` | Run benchmarks |
 | `npm run docs:dev` | Start docs dev server |
@@ -63,10 +63,10 @@ chore: update TypeScript to 6.0.1
 
 ## Code Style
 
-- **Biome 2.4.5** — sole linter and formatter (no ESLint, no Prettier)
+- **Biome 2.5.10** — sole linter and formatter (no ESLint, no Prettier)
 - **TypeScript 6 strict** — `isolatedDeclarations`, `erasableSyntaxOnly`
 - **ESM only** — all imports use `.js` extension
-- **ES2026** — prefer `using`, `Promise.try()`, `Symbol.dispose`
+- **ES2026** — prefer `using` / `Symbol.dispose`, `Error.isError()`, `Math.sumPrecise()`
 - **No `enum`** — use `as const` objects
 - **No parameter properties** — explicit field + constructor assignment
 - **`import type`** for type-only imports

@@ -16,34 +16,34 @@ import { ObserverPool } from './pool.js';
 ## Class Diagram
 
 ```
-┌─────────────────────────────────────┐
-│           ObserverPool              │
-│         implements Disposable       │
-├─────────────────────────────────────┤
-│ - #scheduler: RafScheduler          │
-│ - #registry: WeakMap<E, Set<CB>>    │
-│ - #finalizer: FinalizationRegistry  │
-│ - #observer: ResizeObserver         │
-│ - #size: number                     │
-├─────────────────────────────────────┤
-│ + observe(target, options, cb)      │
-│ + unobserve(target, cb)             │
-│ + get observedCount(): number       │
-│ + [Symbol.dispose](): void          │
-└─────────────────────────────────────┘
+┌──────────────────────────────────────────┐
+│              ObserverPool                │
+│           implements Disposable          │
+├──────────────────────────────────────────┤
+│ - #scheduler: RafScheduler               │
+│ - #registry: WeakMap<E, CB | Set<CB>>    │
+│ - #finalizer: FinalizationRegistry<void> │
+│ - #observer: ResizeObserver              │
+│ - #size: number                          │
+├──────────────────────────────────────────┤
+│ + observe(target, options, cb)           │
+│ + unobserve(target, cb)                  │
+│ + get observedCount(): number            │
+│ + [Symbol.dispose](): void               │
+└──────────────────────────────────────────┘
 ```
 
 ## Internal State
 
-### `#registry: WeakMap<Element, Set<ResizeCallback>>`
+### `#registry: WeakMap<Element, ResizeCallback | Set<ResizeCallback>>`
 
-The registry maps each observed element to its set of callbacks:
+The registry maps each observed element to its callback — stored **directly** when there is only one (the common case, avoiding a Set allocation), promoted to a `Set` when a second callback observes the same element:
 
 ```
 WeakMap {
-  <div#sidebar> → Set { callback1, callback2 },
-  <div#main>    → Set { callback3 },
-  <canvas>      → Set { callback4 },
+  <div#sidebar> → Set { callback1, callback2 },  ← multi-callback: Set
+  <div#main>    → callback3,                     ← single-callback fast path
+  <canvas>      → callback4,                     ← single-callback fast path
 }
 ```
 
@@ -52,37 +52,37 @@ Using `WeakMap` ensures that:
 - No manual cleanup is needed for removed DOM nodes
 - Memory is proportional to live elements only
 
-### `#finalizer: FinalizationRegistry`
+### `#finalizer: FinalizationRegistry<void>`
 
-When an element is garbage collected without being explicitly unobserved, the finalizer decrements `#size`:
+When an element is garbage collected without being explicitly unobserved, the finalizer corrects the `#size` counter:
 
 ```typescript
-readonly #finalizer = new FinalizationRegistry<WeakRef<Element>>((ref) => {
-  const el = ref.deref();
-  if (el) {
-    this.#observer.unobserve(el);
-    this.#size--;
-  }
+readonly #finalizer = new FinalizationRegistry<void>(() => {
+  // Element was GC'd — the browser's ResizeObserver internally stops
+  // observing garbage-collected targets. We only need to correct the
+  // size counter. WeakMap entries auto-clean on GC.
+  this.#size--;
 });
 ```
 
 Registration happens in `observe()`:
 ```typescript
-this.#finalizer.register(target, new WeakRef(target), target);
+this.#finalizer.register(target, undefined, target);
 ```
 
-The third argument (`target`) is the unregistration token — used in `unobserve()` to cancel the finalizer when cleanup is explicit.
+The third argument (`target`) is the unregistration token — used in `unobserve()` to cancel the finalizer when cleanup is explicit. No `WeakRef` is held: a GC'd element cannot (and need not) be `unobserve()`d — the browser drops it on its own.
 
 ### `#observer: ResizeObserver`
 
-A single `ResizeObserver` instance. Its callback dispatches entries to the scheduler:
+A single `ResizeObserver` instance. Its callback dispatches entries to the scheduler, handling both the single-callback fast path and the Set case:
 
 ```typescript
-this.#observer = new ResizeObserver((entries) => {
+this.#observer = new ResolvedCtor((entries) => {
   for (const entry of entries) {
-    const callbacks = this.#registry.get(entry.target);
-    if (callbacks?.size) {
-      this.#scheduler.schedule(entry.target, entry, callbacks);
+    const slot = this.#registry.get(entry.target);
+    // Fast path: single callback stored directly, Set for multi
+    if (slot !== undefined && (typeof slot === 'function' || slot.size > 0)) {
+      this.#scheduler.schedule(entry.target, entry, slot);
     }
   }
 });
@@ -93,27 +93,31 @@ this.#observer = new ResizeObserver((entries) => {
 ### `observe(target, options, callback)`
 
 ```
-1. Get or create callback Set for target
+1. Look up target in the WeakMap
 2. If new target:
-   a. Create new Set
-   b. Store in WeakMap
-   c. Register with FinalizationRegistry
-   d. Call ResizeObserver.observe(target, options)
-   e. Increment #size
-3. Add callback to Set
+   a. Store the callback DIRECTLY (no Set allocation)
+   b. Register with FinalizationRegistry
+   c. Increment #size
+3. If target already has a single callback (and it differs):
+   a. Promote to Set { existing, new }
+4. If target already has a Set:
+   a. Add callback to the Set
+5. ALWAYS call ResizeObserver.observe(target, options)
+   (re-observing updates box options for already-observed targets)
 ```
 
 ### `unobserve(target, callback)`
 
 ```
-1. Get callback Set for target
-2. If not found → return (no-op)
-3. Remove callback from Set
-4. If Set is now empty:
-   a. Delete WeakMap entry
-   b. Unregister from FinalizationRegistry
-   c. Call ResizeObserver.unobserve(target)
-   d. Decrement #size
+1. Look up target in the WeakMap; not found → return (no-op)
+2. Single callback stored:
+   a. If it matches → delete WeakMap entry, unregister finalizer,
+      ResizeObserver.unobserve(target), decrement #size
+3. Set stored:
+   a. Remove callback from the Set
+   b. Set empty → full cleanup as above
+   c. Set has exactly 1 left → demote back to a directly-stored callback
+      (reclaims the Set's memory)
 ```
 
 ### `[Symbol.dispose]()`
@@ -135,18 +139,25 @@ const poolRegistry = new WeakMap<Document | ShadowRoot, ObserverPool>();
 The `getSharedPool()` function manages pool creation:
 
 ```typescript
-export const getSharedPool = (root: Document | ShadowRoot): ObserverPool => {
+export const getSharedPool = (
+  root: Document | ShadowRoot,
+  Ctor?: typeof ResizeObserver,
+): ObserverPool => {
+  // Custom constructor (via ResizeObserverContext): dedicated, non-shared pool
+  if (Ctor !== undefined) {
+    return new ObserverPool(undefined, Ctor);
+  }
+
   const existing = poolRegistry.get(root);
   if (existing) return existing;
 
-  // Promise.try() (ES2026) — wraps creation in microtask-aware context
-  Promise.try(() => {
-    if (typeof globalThis.ResizeObserver === 'undefined') {
-      throw new Error('ResizeObserver is not available.');
-    }
-  }).catch((error: unknown) => {
-    console.error(error);
-  });
+  if (typeof globalThis.ResizeObserver === 'undefined') {
+    console.error(
+      new Error(
+        `[@crimson_dev/use-resize-observer] ResizeObserver is not available. Import the /shim entry or use the /server entry for SSR.`,
+      ),
+    );
+  }
 
   const pool = new ObserverPool();
   poolRegistry.set(root, pool);
@@ -154,23 +165,18 @@ export const getSharedPool = (root: Document | ShadowRoot): ObserverPool => {
 };
 ```
 
-### Why `Promise.try()`?
-
-`Promise.try()` (ES2026) wraps the `ResizeObserver` availability check in a microtask context. If `ResizeObserver` is unavailable:
-- The error is caught and logged to console
-- The pool is still created (will fail when ResizeObserver is used)
-- The synchronous return path is preserved
-
-This avoids try/catch overhead in the hot path while still providing diagnostic errors.
+Notes:
+- When a **custom constructor** is injected via `ResizeObserverContext`, a dedicated (non-shared) pool is created — intentional isolation for testing and SSR provider scopes.
+- If `ResizeObserver` is missing, a descriptive error is logged (pointing to `/shim` and `/server`) and the pool is still created — it will fail at observe time, keeping the synchronous return path.
 
 ## Performance Characteristics
 
 | Operation | Complexity | Notes |
 |-----------|-----------|-------|
-| `observe` | O(1) amortized | WeakMap get/set + Set add |
-| `unobserve` | O(1) | WeakMap get + Set delete |
+| `observe` | O(1) amortized | WeakMap get/set; Set allocated only for a 2nd callback on the same element |
+| `unobserve` | O(1) | WeakMap get + delete (or Set delete + possible demotion) |
 | `observedCount` | O(1) | Cached in `#size` |
-| Memory per element | ~96 bytes | WeakMap entry + Set entry + finalizer registration |
+| Memory per element | ~64–96 bytes | WeakMap entry + finalizer registration (+ Set only in multi-callback case) |
 
 ## Source Code
 

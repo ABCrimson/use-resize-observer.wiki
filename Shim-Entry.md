@@ -89,7 +89,7 @@ Using `Object.defineProperty` (instead of direct assignment) satisfies TypeScrip
 
 ## Size
 
-531 bytes gzip.
+527 bytes min+gzip.
 
 ## Source Code
 

@@ -169,7 +169,7 @@ interface UseResizeObserverWorkerOptions<T extends Element = Element> {
 ```typescript
 type WorkerMessage =
   | { readonly op: 'init'; readonly sab: SharedArrayBuffer }
-  | { readonly op: 'observe'; readonly slotId: number; readonly elementId: string }
+  | { readonly op: 'observe'; readonly slotId: number }
   | { readonly op: 'unobserve'; readonly slotId: number }
   | { readonly op: 'terminate' }
   | { readonly op: 'ready' }
@@ -190,4 +190,6 @@ type SlotOffsetKey = 'InlineSize' | 'BlockSize' | 'BorderInline' | 'BorderBlock'
 |--------|------|-------|-------|
 | `SLOT_BYTES` | `number` | `8` | `/worker` |
 | `MAX_ELEMENTS` | `number` | `256` | `/worker` |
-| `SAB_SIZE` | `number` | `2048` | `/worker` |
+| `DIRTY_REGION_BYTES` | `number` | `1024` | `/worker` |
+| `DATA_OFFSET` | `number` | `1024` | `/worker` |
+| `SAB_SIZE` | `number` | `3072` | `/worker` |

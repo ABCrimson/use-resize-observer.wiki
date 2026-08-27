@@ -49,7 +49,7 @@ Safe to call in any environment — returns `false` without throwing.
 
 ## Size
 
-The server entry is only **121 bytes** gzip — the smallest entry point.
+The server entry is only **115 bytes** min+gzip — the smallest entry point.
 
 ## Source Code
 

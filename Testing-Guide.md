@@ -1,6 +1,6 @@
 # Testing Guide
 
-> **72 unit tests, 3 browser engines, 100% coverage target**
+> **159 unit tests, a React Compiler project, 3 browser engines — ~98% coverage**
 
 ---
 
@@ -10,7 +10,7 @@
 tests/
 ├── setup/
 │   └── unit.ts              ← MockResizeObserver + rAF mock + React mock
-├── unit/                     ← happy-dom environment
+├── unit/                     ← happy-dom environment (159 tests)
 │   ├── hook.test.ts          ← useResizeObserver basics
 │   ├── hook-hardening.test.ts← edge cases, box switching, cleanup
 │   ├── hook-multi.test.ts    ← useResizeObserverEntries
@@ -18,17 +18,26 @@ tests/
 │   ├── scheduler.test.ts     ← RafScheduler
 │   ├── factory.test.ts       ← createResizeObserver
 │   ├── core.test.ts          ← createResizeObservable
+│   ├── extract.test.ts       ← extractBoxSize / extractDimensions
 │   ├── shim.test.ts          ← ResizeObserverShim + sumPrecise
 │   ├── context.test.ts       ← ResizeObserverContext
 │   ├── server.test.ts        ← SSR mock + isSupported
+│   ├── worker-protocol.test.ts ← SAB slot read/write/allocate
+│   ├── integration.test.ts   ← cross-module flows
+│   ├── memory.test.ts        ← GC / cleanup behavior
+│   ├── stress.test.ts        ← many-element stress runs
 │   └── smoke.test.ts         ← entry point import verification
-└── browser/                  ← Playwright (Chromium/Firefox/WebKit)
-    ├── hook.test.tsx
-    ├── hook-multi.test.tsx
-    ├── box-models.test.tsx
-    ├── pool.test.tsx
-    ├── worker.test.tsx
-    └── smoke.test.tsx
+├── compiler/                 ← happy-dom + babel-plugin-react-compiler
+│   └── hook.test.tsx         ← hook under React Compiler transformation
+├── browser/                  ← Playwright (Chromium/Firefox/WebKit)
+│   ├── hook.test.tsx
+│   ├── hook-multi.test.tsx
+│   ├── box-models.test.tsx
+│   ├── pool.test.tsx
+│   ├── worker.test.tsx
+│   └── smoke.test.tsx
+├── comparison/               ← upstream use-resize-observer comparison suite
+└── e2e/                      ← visualizer E2E specs (todo placeholders)
 ```
 
 ## Running Tests
@@ -40,11 +49,14 @@ npm test -- --project unit
 # Specific test file
 npm test -- --project unit tests/unit/hook.test.ts
 
+# React Compiler compatibility tests
+npm test -- --project compiler
+
 # Browser tests (requires Playwright)
 npm run test:browser
 
-# With coverage
-npm run test:coverage
+# With coverage (V8 coverage cannot run with the browser projects)
+npm run test:coverage -- --project unit
 
 # Watch mode
 npm run test:watch
@@ -194,11 +206,23 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [react()],
   test: {
+    globals: true,
+    // Vitest 5: persist transformed modules across runs
+    fsModuleCache: true,
     projects: [
       {
         test: {
           name: 'unit',
           include: ['tests/unit/**/*.test.ts'],
+          environment: 'happy-dom',
+          setupFiles: ['tests/setup/unit.ts'],
+        },
+      },
+      {
+        plugins: [react({ babel: { plugins: ['babel-plugin-react-compiler'] } })],
+        test: {
+          name: 'compiler',
+          include: ['tests/compiler/**/*.test.tsx'],
           environment: 'happy-dom',
           setupFiles: ['tests/setup/unit.ts'],
         },
@@ -219,7 +243,9 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.d.ts', 'src/worker/**', 'src/shim/**', 'src/index.ts', 'src/types.ts'],
+      thresholds: { lines: 95, functions: 95, branches: 85, statements: 95 },
     },
   },
 });
@@ -227,8 +253,8 @@ export default defineConfig({
 
 ## Coverage
 
-The project targets **100% coverage** across all metrics:
+Thresholds are **95% lines / 95% functions / 95% statements / 85% branches**. Current: ~98% lines and 100% functions — the only uncovered lines are the untestable `FinalizationRegistry` GC callback in `pool.ts`:
 
 ```bash
-npm run test:coverage
+npm run test:coverage -- --project unit
 ```

@@ -146,4 +146,4 @@ import { createResizeObserver } from '@crimson_dev/use-resize-observer';
 
 - [[useResizeObserver]] — Full API reference
 - [[Architecture Overview]] — How the shared pool works under the hood
-- [[Worker Mode]] — Off-main-thread observation for performance-critical apps
+- [[Worker Mode]] — SharedArrayBuffer measurement sharing with compute workers

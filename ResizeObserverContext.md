@@ -29,9 +29,10 @@ const MockResizeObserver = class {
 
 function TestWrapper({ children }: { children: React.ReactNode }) {
   return (
-    <ResizeObserverContext.Provider value={MockResizeObserver}>
+    // React 19: render the Context itself as the provider
+    <ResizeObserverContext value={MockResizeObserver}>
       {children}
-    </ResizeObserverContext.Provider>
+    </ResizeObserverContext>
   );
 }
 
@@ -53,9 +54,9 @@ import { ResizeObserverShim } from '@crimson_dev/use-resize-observer/shim';
 
 function App() {
   return (
-    <ResizeObserverContext.Provider value={ResizeObserverShim as unknown as typeof ResizeObserver}>
+    <ResizeObserverContext value={ResizeObserverShim as unknown as typeof ResizeObserver}>
       <Dashboard />
-    </ResizeObserverContext.Provider>
+    </ResizeObserverContext>
   );
 }
 ```

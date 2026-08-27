@@ -11,10 +11,10 @@ This page explains how `@crimson_dev/use-resize-observer` achieves single-observ
 │  createResizeObserver() createResizeObservable()     │
 └──────────────────────────┬──────────────────────────┘
                            │ observe / unobserve
-                  ┌────────▼────────┐
-                  │   ObserverPool  │  ← 1 per document root
-                  │  WeakMap<E, Set>│  ← FinalizationRegistry
-                  └────────┬────────┘
+                  ┌─────────▼─────────┐
+                  │    ObserverPool   │  ← 1 per document root
+                  │ WeakMap<E,CB|Set> │  ← FinalizationRegistry
+                  └─────────┬─────────┘
                            │ ResizeObserver callback
                   ┌────────▼────────┐
                   │   RafScheduler  │  ← Map<Element, FlushEntry>
@@ -64,9 +64,9 @@ Note: `observe()` is always called even for already-tracked elements, ensuring b
 ```
 1. useEffect cleanup fires
 2. pool.unobserve(element, callback)
-3. Internal: weakMap.get(element) → Set<Callback> → .delete(callback)
-4. If set is empty → ResizeObserver.unobserve(element)
-5. WeakMap entry is deleted
+3. Internal: weakMap.get(element) → directly-stored callback or Set<Callback>
+4. Last callback removed → ResizeObserver.unobserve(element), WeakMap entry deleted
+5. Set left with exactly 1 callback → demoted back to a directly-stored callback
 ```
 
 ## rAF Batching

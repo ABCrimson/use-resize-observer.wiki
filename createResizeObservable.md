@@ -140,7 +140,7 @@ The `/core` entry uses `EventTarget` instead of a callback pattern because:
 
 ## Size
 
-This entry is only **362 bytes** gzip because it creates its own `ResizeObserver` directly (no pool overhead needed for single-element observation).
+This entry is only **329 bytes** min+gzip because it creates its own `ResizeObserver` directly (no pool overhead needed for single-element observation).
 
 ## Source Code
 

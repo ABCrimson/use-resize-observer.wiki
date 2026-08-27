@@ -4,41 +4,48 @@
 
 ---
 
-## From `use-resize-observer@9`
+## From upstream `use-resize-observer` (v10)
 
 ### API Comparison
 
-| Feature | `use-resize-observer@9` | `@crimson_dev/use-resize-observer` |
-|---------|------------------------|-------------------------------------|
-| Import | `import useResizeObserver from 'use-resize-observer'` | `import { useResizeObserver } from '@crimson_dev/use-resize-observer'` |
-| Default export | Yes | No (named export) |
-| `ref` return | `ref` | `ref` (same) |
-| `width`/`height` | `number \| undefined` | `number \| undefined` (same) |
-| `entry` | Not exposed | `entry: ResizeObserverEntry \| undefined` |
-| `onResize` | Not supported | Supported (stable identity) |
-| `box` | Not supported | `'content-box' \| 'border-box' \| 'device-pixel-content-box'` |
+| Feature | `use-resize-observer@10` | `@crimson_dev/use-resize-observer` |
+|---------|--------------------------|-------------------------------------|
+| Import | `import { useResizeObserver } from 'use-resize-observer'` | `import { useResizeObserver } from '@crimson_dev/use-resize-observer'` |
+| Export style | Named export | Named export (same) |
+| `ref` return | Ref callback | `RefObject<T \| null>` |
+| `width`/`height` | Rounded (`Math.round` default, customizable `round`) | Raw floats, `number \| undefined` |
+| `entry` return | Not returned (only in `onResize` payload) | `entry: ResizeObserverEntry \| undefined` |
+| `onResize` arg | `{ width, height, entry }` | Raw `ResizeObserverEntry` (stable identity) |
+| `box` | All three box models | All three box models (same) |
 | `root` | Not supported | `Document \| ShadowRoot` |
-| React | 16.8+ | **19.3+** |
-| Module | CJS + ESM | **ESM only** |
+| Observer model | 1 per hook | Shared pool + rAF batching |
+| React | 18.2+ | **19.3+** |
+| Module | CJS + ESM dual | **ESM only** |
 
 ### Migration Steps
 
-**1. Update import:**
+**1. Update import** (upstream v10 already uses a named export, so only the package name changes):
 
 ```diff
-- import useResizeObserver from 'use-resize-observer';
+- import { useResizeObserver } from 'use-resize-observer';
 + import { useResizeObserver } from '@crimson_dev/use-resize-observer';
 ```
 
-**2. Named export:**
+Coming from **v9** (default export), also switch to the named import.
 
-The default export is gone. Always use named import.
+**2. Callback signature:**
 
-**3. React version:**
+Upstream's `onResize` receives `{ width, height, entry }`; this library passes the raw `ResizeObserverEntry` — read sizes from `entry.contentBoxSize` / `entry.borderBoxSize`.
 
-Requires React 19.3.0+. If you're on React 18, stay on `use-resize-observer@9`.
+**3. Rounding:**
 
-**4. ESM only:**
+Upstream rounds by default (customizable `round` option). This library returns raw floats and has no `round` option — round at the call site if you need integers.
+
+**4. React version:**
+
+Requires React 19.3.0+. If you're on React 18, stay on upstream `use-resize-observer@10` (React 18.2+); for React 16/17, upstream v9.
+
+**5. ESM only:**
 
 If your bundler needs CJS, you'll need a transform. Most modern bundlers (Vite, Next.js, Remix) handle ESM natively.
 

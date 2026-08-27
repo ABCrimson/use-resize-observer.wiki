@@ -8,16 +8,14 @@
 
 | Feature | Spec | Where Used | Fallback |
 |---------|------|------------|----------|
-| `using` / `Symbol.dispose` | Explicit Resource Management | Pool, Scheduler, Factory | Manual `.disconnect()` |
-| `Promise.try()` | ES2026 | `getSharedPool()`, `ensureWorker()` | — |
-| `Promise.withResolvers()` | ES2024 | Worker init | — |
-| `Error.isError()` | ES2026 | Worker error handling | `instanceof Error` |
+| `using` / `Symbol.dispose` | Explicit Resource Management | Pool, Scheduler, Factory, Core observable | Manual `.disconnect()` |
+| `Error.isError()` | ES2026 | Worker-mode init error normalization | `instanceof Error` |
 | `Float16Array` | ES2026 | Worker protocol | — |
 | `Math.sumPrecise()` | ES2026 | Shim sub-pixel normalization | Iterative sum |
-| `satisfies` | TS 4.9+ | Worker messages, shim entries | — |
-| `FinalizationRegistry` | ES2022 | Pool GC cleanup | — |
+| `satisfies` | TS 4.9+ | Shim entries, worker protocol constants | — |
+| `FinalizationRegistry` | ES2022 | Pool GC counter correction | — |
 | `WeakMap` | ES2015 | Pool registry | — |
-| `Atomics.notify()` | ES2017 | Worker signaling | — |
+| `Atomics.store/load/notify` | ES2017 | SAB dirty-flag protocol | — |
 
 ---
 
@@ -58,60 +56,22 @@ All three core classes implement `Disposable`: `ObserverPool`, `RafScheduler`, a
 
 ---
 
-## `Promise.try()`
-
-Wraps synchronous code in a promise context. If the code throws, the error becomes a rejected promise instead of an uncaught exception:
-
-```typescript
-// In getSharedPool():
-Promise.try(() => {
-  if (typeof globalThis.ResizeObserver === 'undefined') {
-    throw new Error('ResizeObserver is not available.');
-  }
-}).catch((error: unknown) => {
-  console.error(error);  // Graceful error handling
-});
-```
-
-**Why not try/catch?** `Promise.try()` integrates with the microtask queue, making error handling consistent with async contexts. It also avoids the performance penalty of try/catch in V8's optimizing compiler.
-
----
-
-## `Promise.withResolvers()`
-
-Creates a promise with externalized resolve/reject functions:
-
-```typescript
-// In ensureWorker():
-const { promise, resolve, reject } = Promise.withResolvers<void>();
-
-worker.addEventListener('message', (event) => {
-  if (event.data.op === 'ready') resolve();
-});
-
-worker.addEventListener('error', (event) => {
-  reject(new Error(event.message));
-});
-
-return promise;
-```
-
-**Why not `new Promise()`?** `Promise.withResolvers()` is cleaner when resolve/reject need to be called from event handlers outside the executor scope.
-
----
-
 ## `Error.isError()`
 
 Robust error discrimination that works across realms (iframes, workers):
 
 ```typescript
-// In ensureWorker() catch:
-.catch((error: unknown) => {
-  reject(Error.isError(error) ? error : new Error(String(error)));
-});
+// In useResizeObserverWorker's init catch:
+} catch (error: unknown) {
+  console.error(
+    '[@crimson_dev/use-resize-observer/worker] Init failed:',
+    Error.isError(error) ? error : new Error(String(error)),
+  );
+  return;
+}
 ```
 
-**Why not `instanceof Error`?** `instanceof` fails across realms — an `Error` from a Worker iframe is not `instanceof Error` in the main window. `Error.isError()` works correctly across all contexts.
+**Why not `instanceof Error`?** `instanceof` fails across realms — an `Error` from another realm is not `instanceof Error` in the main window. `Error.isError()` works correctly across all contexts.
 
 ---
 
@@ -120,8 +80,8 @@ Robust error discrimination that works across realms (iframes, workers):
 Half-precision floating point array for compact measurement storage:
 
 ```typescript
-// In writeSlot():
-const view = new Float16Array(sab, slotId * SLOT_BYTES, 4);
+// In writeSlot() — data region starts after the Int32 dirty-flag region:
+const view = new Float16Array(sab, DATA_OFFSET + slotId * SLOT_BYTES, 4);
 view[0] = entry.contentBoxSize[0]?.inlineSize ?? 0;
 view[1] = entry.contentBoxSize[0]?.blockSize ?? 0;
 ```
@@ -162,14 +122,19 @@ Used in the polyfill shim for sub-pixel coordinate normalization.
 TypeScript's `satisfies` operator validates types without widening:
 
 ```typescript
-// Worker messages are type-checked at construction
-sharedWorker.postMessage({
-  op: 'init',
-  sab: sharedSab,
-} satisfies WorkerMessage);
+// Protocol constants keep literal types while being checked (src/worker/protocol.ts)
+export const SlotOffset = {
+  InlineSize: 0,
+  BlockSize: 1,
+  BorderInline: 2,
+  BorderBlock: 3,
+} as const satisfies Record<string, number>;
+
+// The shim's synthetic entries are checked against the DOM type (src/shim.ts)
+entries.push({ target, contentRect: rect, /* ... */ } satisfies ResizeObserverEntry);
 ```
 
-This catches typos in `op` and missing fields at compile time while preserving the literal type for narrowing.
+This catches typos and missing fields at compile time while preserving literal types for narrowing.
 
 ---
 

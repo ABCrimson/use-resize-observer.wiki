@@ -38,26 +38,29 @@ ResizeObserver fires    →  entries queued in Map
 
 ```typescript
 class RafScheduler implements Disposable {
-  readonly #queue: Map<Element, FlushEntry>;  // pending entries
+  readonly #buffers: readonly [Map<Element, FlushEntry>, Map<Element, FlushEntry>];
+  #active: 0 | 1;                              // which buffer receives writes
   #rafId: number | null;                       // current rAF handle
 
-  schedule(target, entry, callbacks): void;    // enqueue
-  cancel(): void;                              // cancel pending rAF
+  schedule(target, entry, callbacks): void;    // enqueue into the active buffer
+  cancel(): void;                              // cancel pending rAF, clear both buffers
   [Symbol.dispose](): void;                    // cleanup
 }
 
 interface FlushEntry {
-  readonly callbacks: ReadonlySet<ResizeCallback>;
+  readonly callbacks: ResizeCallback | ReadonlySet<ResizeCallback>;
   readonly entry: ResizeObserverEntry;
 }
 ```
+
+`callbacks` mirrors the pool's single-callback fast path: a lone callback is stored directly, a `Set` only when multiple callbacks observe the same element.
 
 ## Algorithm
 
 ### `schedule(target, entry, callbacks)`
 
 ```
-1. queue.set(target, { callbacks, entry })    ← last-write-wins
+1. buffers[active].set(target, { callbacks, entry })   ← last-write-wins
 2. if (rafId === null)
    a. rafId = requestAnimationFrame(flush)
 ```
@@ -67,20 +70,20 @@ The `Map` key is the element itself. If the same element is scheduled multiple t
 ### `#flush()`
 
 ```
-1. snapshot = new Map(queue)     ← copy to avoid re-entrant mutation
-2. queue.clear()                  ← ready for next frame's entries
+1. flushing = buffers[active]     ← grab the filled buffer
+2. active ^= 1                    ← XOR swap: writes now target the other buffer
 3. startTransition(() => {
-     for (const { callbacks, entry } of snapshot.values()) {
-       for (const cb of callbacks) {
-         cb(entry);               ← invoke all registered callbacks
-       }
+     for (const { callbacks, entry } of flushing.values()) {
+       if (typeof callbacks === 'function') callbacks(entry);  ← fast path
+       else for (const cb of callbacks) cb(entry);
      }
    })
+4. flushing.clear()               ← empty, ready to become the active buffer again
 ```
 
-### Why snapshot before clear?
+### Why double-buffered?
 
-If a callback inside `startTransition` causes a synchronous resize (e.g., by modifying DOM layout), the ResizeObserver may fire again. By snapshotting and clearing first, new entries from re-entrant observations go into the next frame's queue instead of being lost or causing infinite loops.
+If a callback inside `startTransition` causes a synchronous resize (e.g., by modifying DOM layout), the ResizeObserver may fire again mid-flush. Because the active buffer was swapped **before** invoking callbacks, re-entrant observations land in the *other* buffer for the next frame instead of being lost or causing infinite loops. Unlike a snapshot-copy approach, the swap is O(1) and allocates nothing — the two `Map`s are reused for the lifetime of the scheduler.
 
 ### `cancel()`
 
@@ -88,7 +91,7 @@ If a callback inside `startTransition` causes a synchronous resize (e.g., by mod
 1. if (rafId !== null)
    a. cancelAnimationFrame(rafId)
    b. rafId = null
-2. queue.clear()
+2. clear both buffers
 ```
 
 ## startTransition
@@ -99,9 +102,14 @@ The flush is wrapped in `React.startTransition()` to mark resize updates as non-
 import { startTransition } from 'react';
 
 startTransition(() => {
-  for (const { callbacks, entry } of snapshot.values()) {
-    for (const cb of callbacks) {
-      cb(entry);
+  for (const { callbacks, entry } of flushing.values()) {
+    if (typeof callbacks === 'function') {
+      // Fast path: single callback — no iterator overhead
+      callbacks(entry);
+    } else {
+      for (const cb of callbacks) {
+        cb(entry);
+      }
     }
   }
 });

@@ -8,9 +8,9 @@
 
 | Tool | Version | Role |
 |------|---------|------|
-| tsdown | 0.21.0-beta.5 | Build tool (wraps Rolldown) |
+| tsdown | 0.23.0-rc.0 | Build tool (wraps Rolldown) |
 | Rolldown | 1.x | Rust-based bundler (Vite's future default) |
-| TypeScript | 6.0 | Type checking + `.d.ts` generation |
+| TypeScript | 6.0.3 | Type checking + `.d.ts` generation |
 
 ## Build Command
 
@@ -34,8 +34,12 @@ dist/
 ├── server.d.ts
 ├── shim.js            ← Polyfill shim
 ├── shim.d.ts
-└── types-*.d.ts       ← Shared type declarations
+└── chunks/            ← Shared chunks + type declarations
+    ├── extract-*.js   ← Code shared between entries
+    └── types-*.d.ts   ← Shared type declarations
 ```
+
+> tsdown 0.23: code splitting is always on for ESM output; chunk naming is configured through the rolldown `outputOptions.chunkFileNames` passthrough (`chunks/[name]-[hash].js`).
 
 ## Package Exports
 
@@ -60,15 +64,15 @@ dist/
 
 ## Key Configuration
 
-### `sideEffects: false`
+### `sideEffects`
 
-Enables aggressive tree-shaking by bundlers:
+Aggressive tree-shaking, with the shim's install side effect declared explicitly:
 
 ```json
-{ "sideEffects": false }
+{ "sideEffects": ["./dist/shim.js"] }
 ```
 
-Exception: `/shim` entry has a side effect (installs `globalThis.ResizeObserver`). Bundlers handle this correctly because the side effect only runs at import time.
+Every entry except `/shim` is side-effect-free. The shim installs `globalThis.ResizeObserver` at import time, so it is listed in the `sideEffects` array to stop bundlers from tree-shaking it away.
 
 ### ESM Only
 
@@ -84,13 +88,15 @@ Verifies that the package exports are correctly configured and accessible by all
 
 ## Bundle Sizes
 
-| Entry | Raw | Gzip | Limit |
-|-------|-----|------|-------|
-| Main | 3.2 kB | 1.03 kB | 1.2 kB |
-| Worker | 4.1 kB | 1.31 kB | 1.5 kB |
-| Shim | 1.8 kB | 531 B | 1.5 kB |
-| Server | 289 B | 121 B | 300 B |
-| Core | 982 B | 362 B | 500 B |
+| Entry | Min+Gzip | Limit |
+|-------|----------|-------|
+| Main | 1.12 kB | 1.2 kB |
+| Worker | 1.17 kB | 1.5 kB |
+| Shim | 527 B | 1.5 kB |
+| Server | 115 B | 300 B |
+| Core | 329 B | 500 B |
+
+Sizes are measured by size-limit (minified + gzipped); the main entry is measured as `import { useResizeObserver }` to reflect tree-shaken consumer cost.
 
 Enforced by [size-limit](https://github.com/ai/size-limit):
 

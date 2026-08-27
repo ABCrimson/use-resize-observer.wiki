@@ -220,6 +220,7 @@ The hook's `useEffect` depends on:
 | `targetRef` | Yes | Different element to observe |
 | `box` | Yes | Different box model → re-observe with new options |
 | `root` | Yes | Different document root → different pool |
+| injected `ResizeObserver` constructor | Yes | New `ResizeObserverContext` value → different (dedicated) pool |
 | `onResize` | **No** | Captured via ref pattern (stable identity) |
 
 ---

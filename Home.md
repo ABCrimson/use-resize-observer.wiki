@@ -41,17 +41,14 @@ This wiki serves as the complete reference for understanding, using, and contrib
 
 ### ⚛️ Framework Integration
 - [[Next.js Integration]] — App Router, Pages Router, SSR
-- [[Remix Integration]] — React Router v7+
-- [[Astro Integration]] — Island architecture
-- [[Vite Integration]] — Development server configuration
+- Remix, Astro, and other frameworks are covered in the [SSR & RSC guide](https://abcrimson.github.io/use-resize-observer/guide/ssr) on the docs site
 
 ### 🧪 Testing
-- [[Testing Guide]] — Unit testing with mocks
+- [[Testing Guide]] — Unit, compiler, and browser testing (Vitest + Playwright)
 - [[ResizeObserverContext]] — Dependency injection for tests
-- [[Browser Testing]] — Vitest browser mode with Playwright
 
 ### ⚙️ Internals
-- [[ES2026 Features]] — `using`, `Promise.try()`, `Error.isError()`, `Float16Array`
+- [[ES2026 Features]] — `using`, `Error.isError()`, `Float16Array`, `Math.sumPrecise()`
 - [[TypeScript 6 Configuration]] — Strict mode, `isolatedDeclarations`
 - [[Build System]] — tsdown, Rolldown, ESM-only output
 - [[Bundle Size]] — Size-limit enforcement and tree-shaking
@@ -59,7 +56,7 @@ This wiki serves as the complete reference for understanding, using, and contrib
 
 ### 🤝 Contributing
 - [[Contributing Guide]] — Development setup and PR process
-- [[Code Style]] — Biome 2.4.6, conventions, patterns
+- [[Code Style]] — Biome 2.5.10, conventions, patterns
 - [[Release Process]] — Changesets, versioning, npm publishing
 
 ---
@@ -68,7 +65,7 @@ This wiki serves as the complete reference for understanding, using, and contrib
 
 | Property | Value |
 |----------|-------|
-| **Bundle size** | 1.11 kB gzip (main entry) |
+| **Bundle size** | 1.12 kB gzip (main entry) |
 | **Dependencies** | 0 runtime |
 | **React** | ≥ 19.3.0 |
 | **TypeScript** | 6.0 strict |
@@ -80,8 +77,8 @@ This wiki serves as the complete reference for understanding, using, and contrib
 
 | Export Path | Description | Size |
 |-------------|-------------|------|
-| `@crimson_dev/use-resize-observer` | Primary hook + pool + scheduler | 1.11 kB |
+| `@crimson_dev/use-resize-observer` | Primary hook + pool + scheduler | 1.12 kB |
 | `@crimson_dev/use-resize-observer/worker` | SAB-based measurement sharing | 1.17 kB |
-| `@crimson_dev/use-resize-observer/core` | Framework-agnostic EventTarget | 330 B |
-| `@crimson_dev/use-resize-observer/server` | SSR/RSC safe mock | 114 B |
-| `@crimson_dev/use-resize-observer/shim` | ResizeObserver polyfill | 530 B |
+| `@crimson_dev/use-resize-observer/core` | Framework-agnostic EventTarget | 329 B |
+| `@crimson_dev/use-resize-observer/server` | SSR/RSC safe mock | 115 B |
+| `@crimson_dev/use-resize-observer/shim` | ResizeObserver polyfill | 527 B |

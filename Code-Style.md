@@ -1,6 +1,6 @@
 # Code Style
 
-> **Biome 2.4.5 + TypeScript 6 strict conventions**
+> **Biome 2.5.10 + TypeScript 6 strict conventions**
 
 ---
 
@@ -28,21 +28,28 @@ npm run format
 
 ## Linting
 
-### Enabled Rule Categories
+### Enabled Rules
+
+Recommended rules plus targeted per-category escalations (from `biome.json`):
 
 ```json
 {
   "linter": {
     "rules": {
       "recommended": true,
-      "correctness": { "all": true },
-      "performance": { "all": true },
-      "style": { "all": true },
-      "suspicious": { "all": true },
-      "complexity": { "all": true },
-      "security": { "all": true },
-      "nursery": {
-        "noSecrets": "error"
+      "correctness": {
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error",
+        "useExhaustiveDependencies": "warn"
+      },
+      "style": { "useConst": "error", "useTemplate": "error" },
+      "performance": { "noDelete": "error", "noAccumulatingSpread": "error" },
+      "suspicious": { "noExplicitAny": "error", "noDoubleEquals": "error" },
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "warn",
+          "options": { "maxAllowedComplexity": 10 }
+        }
       }
     }
   }
@@ -51,20 +58,20 @@ npm run format
 
 ### Overrides
 
-Test files relax some rules:
+Test files may use `any`; config files may default-export:
 
 ```json
 {
-  "overrides": [{
-    "includes": ["**/*.test.ts", "**/*.test.tsx"],
-    "linter": {
-      "rules": {
-        "style": {
-          "noNonNullAssertion": "warn"
-        }
-      }
+  "overrides": [
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
+      "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
+    },
+    {
+      "includes": ["*.config.ts", "*.config.js"],
+      "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
-  }]
+  ]
 }
 ```
 
@@ -130,11 +137,13 @@ export enum SlotOffset {
 ### `satisfies` For Validation
 
 ```typescript
-// ✅ Type-checked without widening
-worker.postMessage({
-  op: 'init',
-  sab: sharedSab,
-} satisfies WorkerMessage);
+// ✅ Type-checked without widening (src/worker/protocol.ts)
+export const SlotOffset = {
+  InlineSize: 0,
+  BlockSize: 1,
+  BorderInline: 2,
+  BorderBlock: 3,
+} as const satisfies Record<string, number>;
 ```
 
 ### Explicit Return Types

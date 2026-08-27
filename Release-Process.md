@@ -7,7 +7,8 @@
 ## Overview
 
 ```
-Developer creates changeset → PR merged → CI creates version PR → merge → npm publish
+Developer creates changeset → PR merged → changeset version bumps package.json + CHANGELOG
+→ v* tag pushed → release.yml gates → npm publish --provenance
 ```
 
 ## Creating a Changeset
@@ -41,27 +42,34 @@ Add device-pixel-content-box support for HiDPI canvas rendering
 | New feature | Minor (`0.2.0`) | Add `onResize` callback |
 | Breaking change | Major (`1.0.0`) | Drop React 18 support |
 
-## Automated Release
+## Tag-Driven Release
 
-When changesets are merged to `main`:
+Releases are triggered by pushing a `v*` tag. The `release.yml` workflow then runs the full gate before publishing:
 
-1. `release.yml` runs
-2. `changesets/action` creates a "Version Packages" PR
-3. That PR bumps `package.json` version and updates `CHANGELOG.md`
-4. When the version PR is merged → `changeset publish --provenance`
-5. Package is published to npm with SLSA provenance
+1. `npm audit --omit=dev` — security gate
+2. `npm run build` — build all entries
+3. `npm run test -- --project unit` — unit tests
+4. `npm run size` — bundle size limits
+5. `npx publint` — package export validation
+6. `npm pack --dry-run` — file inclusion check
+7. `npm publish --provenance --access public`
 
-## Manual Release
+## Release Steps
 
 ```bash
-# Bump version
-npx changeset version
+# 1. Bump version + changelog from accumulated changesets
+npm run version        # runs: changeset version
 
-# Review CHANGELOG.md and package.json
+# 2. Review CHANGELOG.md and package.json, update docs/wiki versions
+#    (full checklist lives in CONTRIBUTING.md)
 
-# Build and publish
-npm run build
-npm publish --provenance
+# 3. Commit, tag, push — the tag triggers the release workflow
+git commit -am "feat: release vX.Y.Z — <summary>"
+git tag vX.Y.Z && git push origin main vX.Y.Z
+
+# 4. Watch the workflow and create the GitHub release
+gh run watch
+gh release create vX.Y.Z --generate-notes
 ```
 
 ## npm Provenance

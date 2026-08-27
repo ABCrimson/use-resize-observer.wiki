@@ -1,18 +1,18 @@
 # Bundle Size
 
-> **Sub-1.1kB gzip** — enforced by size-limit in CI
+> **~1.1 kB gzip main entry** — enforced by size-limit in CI
 
 ---
 
 ## Current Sizes
 
-| Entry | Gzip Size | Limit | Headroom |
-|-------|-----------|-------|----------|
-| **Main** (`useResizeObserver` + pool + scheduler) | 1.03 kB | 1.2 kB | 170 B |
-| **Worker** (`useResizeObserverWorker` + protocol) | 1.31 kB | 1.5 kB | 190 B |
-| **Shim** (ResizeObserver polyfill) | 531 B | 1.5 kB | 969 B |
-| **Server** (SSR mock) | 121 B | 300 B | 179 B |
-| **Core** (EventTarget observable) | 362 B | 500 B | 138 B |
+| Entry | Min+Gzip | Limit | Headroom |
+|-------|----------|-------|----------|
+| **Main** (`useResizeObserver` + pool + scheduler) | 1.12 kB | 1.2 kB | 80 B |
+| **Worker** (`useResizeObserverWorker` + protocol) | 1.17 kB | 1.5 kB | 330 B |
+| **Shim** (ResizeObserver polyfill) | 527 B | 1.5 kB | 973 B |
+| **Server** (SSR mock) | 115 B | 300 B | 185 B |
+| **Core** (EventTarget observable) | 329 B | 500 B | 171 B |
 
 ## How It's Measured
 
@@ -21,13 +21,15 @@
 ```json
 // .size-limit.json
 [
-  { "path": "dist/index.js", "name": "Main entry", "limit": "1.2 kB" },
-  { "path": "dist/worker.js", "name": "Worker entry", "limit": "1.5 kB" },
-  { "path": "dist/shim.js", "name": "Shim entry", "limit": "1.5 kB" },
-  { "path": "dist/server.js", "name": "Server entry", "limit": "300 B" },
-  { "path": "dist/core.js", "name": "Core entry", "limit": "500 B" }
+  { "path": "dist/index.js", "limit": "1.2 kB", "gzip": true, "import": "{ useResizeObserver }" },
+  { "path": "dist/worker.js", "limit": "1.5 kB", "gzip": true },
+  { "path": "dist/shim.js", "limit": "1.5 kB", "gzip": true },
+  { "path": "dist/server.js", "limit": "300 B", "gzip": true },
+  { "path": "dist/core.js", "limit": "500 B", "gzip": true }
 ]
 ```
+
+The main entry is measured as a named `{ useResizeObserver }` import, so the figure reflects what a tree-shaking consumer actually ships.
 
 ```bash
 npm run size
@@ -35,7 +37,7 @@ npm run size
 
 ## Tree Shaking
 
-With `"sideEffects": false`, bundlers can eliminate unused exports:
+With `"sideEffects": ["./dist/shim.js"]` (everything side-effect-free except the shim), bundlers can eliminate unused exports:
 
 ```typescript
 // Only imports useResizeObserver — pool/scheduler included, factory/multi excluded
@@ -62,4 +64,4 @@ The original spec targeted 300B for a "hook-only" import. The actual main entry 
 - `RafScheduler` (rAF batching + startTransition)
 - `getSharedPool()` registry
 
-These are inlined together by the bundler since they're tightly coupled. The 1.03 kB total is the cost of the full pool architecture — a worthwhile trade for the performance characteristics.
+These are inlined together by the bundler since they're tightly coupled. The 1.12 kB total is the cost of the full pool architecture — a worthwhile trade for the performance characteristics.

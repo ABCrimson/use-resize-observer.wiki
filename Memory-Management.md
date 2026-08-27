@@ -12,7 +12,7 @@ Layer 1: useEffect cleanup (React unmount)
 Layer 2: WeakMap (DOM element GC)
     ↓ automatic key removal
 Layer 3: FinalizationRegistry (belt-and-suspenders)
-    ↓ automatic ResizeObserver.unobserve + size decrement
+    ↓ automatic size-counter correction on element GC
 ```
 
 ## Layer 1: useEffect Cleanup
@@ -32,25 +32,24 @@ This is the primary cleanup path and handles 99% of cases.
 
 ## Layer 2: WeakMap
 
-The pool's registry is a `WeakMap<Element, Set<ResizeCallback>>`:
+The pool's registry is a `WeakMap<Element, ResizeCallback | Set<ResizeCallback>>` (single callbacks are stored directly; a `Set` is allocated only when a second callback observes the same element):
 
 ```typescript
-readonly #registry = new WeakMap<Element, Set<ResizeCallback>>();
+readonly #registry = new WeakMap<Element, ResizeCallback | Set<ResizeCallback>>();
 ```
 
 If a DOM element is removed from the document and all JavaScript references to it are released, the `WeakMap` entry is automatically garbage collected. No manual cleanup needed.
 
 ## Layer 3: FinalizationRegistry
 
-For edge cases where an element is garbage collected without explicit `unobserve` (e.g., a component tree is forcefully removed), the `FinalizationRegistry` provides a safety net:
+For edge cases where an element is garbage collected without explicit `unobserve` (e.g., a component tree is forcefully removed), the `FinalizationRegistry` provides a safety net. The browser's `ResizeObserver` already stops observing GC'd targets and the `WeakMap` entry disappears with the element, so the registry's only job is keeping the `observedCount` counter accurate:
 
 ```typescript
-readonly #finalizer = new FinalizationRegistry<WeakRef<Element>>((ref) => {
-  const el = ref.deref();
-  if (el) {
-    this.#observer.unobserve(el);
-    this.#size--;
-  }
+readonly #finalizer = new FinalizationRegistry<void>(() => {
+  // Element was GC'd — the browser's ResizeObserver internally stops
+  // observing garbage-collected targets. We only need to correct the
+  // size counter. WeakMap entries auto-clean on GC.
+  this.#size--;
 });
 ```
 
@@ -59,9 +58,9 @@ readonly #finalizer = new FinalizationRegistry<WeakRef<Element>>((ref) => {
 ```typescript
 // In observe():
 this.#finalizer.register(
-  target,            // value to track (the element)
-  new WeakRef(target), // held value passed to callback
-  target             // unregistration token
+  target,      // value to track (the element)
+  undefined,   // no held value needed — the callback only decrements
+  target       // unregistration token
 );
 ```
 
@@ -142,7 +141,7 @@ The shared pool has slightly higher per-element overhead due to the callback Set
 |----------|-----------|
 | Component unmounts | useEffect cleanup → `pool.unobserve()` |
 | Element removed from DOM | WeakMap auto-cleanup |
-| Element GC'd without unobserve | FinalizationRegistry |
+| Element GC'd without unobserve | FinalizationRegistry corrects the counter |
 | Pool disposed | `Symbol.dispose` → disconnect all |
-| rAF pending on dispose | `scheduler.cancel()` clears queue |
-| Worker terminated | `terminateWorkerIfIdle()` cleanup |
+| rAF pending on dispose | `scheduler.cancel()` clears both buffers |
+| Last worker-mode hook unmounts | `cleanupIfIdle()` — observer disconnected, SAB released, bitmap reset |

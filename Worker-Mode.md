@@ -99,6 +99,7 @@ export const writeSlot = (
   view[3] = entry.borderBoxSize[0]?.blockSize ?? 0;
   const int32View = new Int32Array(sab);
   Atomics.store(int32View, slotId, 1);
+  Atomics.notify(int32View, slotId, 1);
 };
 ```
 
@@ -247,7 +248,7 @@ If the SAB initialization fails:
 | Measurement latency | < 1ms | < 1ms (same thread) |
 | Main thread work per resize | ~0.05ms | ~0.01ms (SAB read) |
 | Memory per element | ~96B | ~104B + 8B SAB slot |
-| Maximum elements | Unlimited | 256 (configurable) |
+| Maximum elements | Unlimited | 256 (`MAX_ELEMENTS`) |
 | Cross-thread sharing | Not possible | **Zero-copy via SAB** |
 
 ## Source Code
